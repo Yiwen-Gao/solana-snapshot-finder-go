@@ -257,7 +257,6 @@ func GetReferenceSlotFromMultiple(rpcAddresses []string) (int, string, error) {
 			continue
 		}
 		successCount++
-		log.Printf("RPC %s returned slot: %d", rpc, slot)
 		if slot > highestSlot {
 			highestSlot = slot
 			bestRPC = rpc
