@@ -102,7 +102,16 @@ func processSnapshots(ctx context.Context, cfg config.Config, state *DownloadSta
 	rpc.DumpGoodAndSlowNodesToFile(results, outputFile)
 
 	// Select best snapshot source using two-stage speed sampling with stats tracking
-	sortedNodes, rankedNodes := rpc.SortBestNodesWithStats(results, cfg, stats, referenceSlot)
+	var sortedNodes []string
+	var rankedNodes []rpc.RankedNode
+	if cfg.MaxSlot > 0 {
+		// Filter for historical snapshots at or before maxSlot
+		log.Printf("Filtering for snapshots with slot <= %d", cfg.MaxSlot)
+		sortedNodes, rankedNodes = rpc.SortBestRPCsFilteredByMaxSlot(results, cfg, stats, cfg.MaxSlot, referenceSlot)
+	} else {
+		// Normal mode: find latest snapshots
+		sortedNodes, rankedNodes = rpc.SortBestNodesWithStats(results, cfg, stats, referenceSlot)
+	}
 
 	// Print comprehensive node discovery report
 	filterCfg := rpc.FilterConfig{

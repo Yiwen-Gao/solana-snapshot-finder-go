@@ -48,6 +48,9 @@ type Config struct {
 
 	// Safety margin for expiration warnings
 	SafetyMarginSlots int `mapstructure:"safety_margin_slots"` // Slots before expiration to trigger warnings (default: 2000). Uses full_threshold as validity window.
+
+	// Max slot filter - find snapshots at or before this slot (0 = disabled, find latest)
+	MaxSlot int64 `mapstructure:"max_slot"` // Maximum snapshot slot to find (0 = disabled). When set, finds newest snapshot with slot <= max_slot.
 }
 
 func LoadConfig(configPath string) (Config, error) {
@@ -103,6 +106,9 @@ func LoadConfig(configPath string) (Config, error) {
 
 	// Safety margin defaults (uses full_threshold as validity window)
 	viper.SetDefault("safety_margin_slots", 2000) // Warn when 2000 slots from expiration
+
+	// Max slot filter defaults
+	viper.SetDefault("max_slot", 0) // 0 = disabled, find latest snapshots
 
 	// Read the config
 	err := viper.ReadInConfig()
