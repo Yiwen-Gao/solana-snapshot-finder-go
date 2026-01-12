@@ -1524,45 +1524,48 @@ func SortBestRPCsFilteredBySlot(results []NodeResult, cfg config.Config, stats *
 // If multiple nodes have the same newest slot, they are sorted by speed (fastest first)
 func SortBestRPCsFilteredByMaxSlot(results []NodeResult, cfg config.Config, stats *ProbeStats, maxSlot int64, referenceSlot int) ([]string, []RankedNode) {
 	// First, filter results to only include nodes with snapshots at or before maxSlot
-	if maxSlot > 0 {
-		var filteredResults []NodeResult
-		for _, result := range results {
-			if result.FullSlot > 0 && result.FullSlot <= maxSlot {
-				filteredResults = append(filteredResults, result)
-			}
-		}
-
-		if len(filteredResults) == 0 {
-			log.Printf("WARNING: No nodes found with snapshots at or before slot %d", maxSlot)
-			return nil, nil
-		}
-
-		// Find the highest (newest) slot among the filtered results
-		var newestSlot int64
-		for _, result := range filteredResults {
-			if result.FullSlot > newestSlot {
-				newestSlot = result.FullSlot
-			}
-		}
-
-		// Filter to only include nodes with the newest slot
-		var newestSlotResults []NodeResult
-		for _, result := range filteredResults {
-			if result.FullSlot == newestSlot {
-				newestSlotResults = append(newestSlotResults, result)
-			}
-		}
-
-		// Update stats with filtered count
-		stats.mu.Lock()
-		log.Printf("Found %d nodes with snapshots at or before slot %d", len(filteredResults), maxSlot)
-		log.Printf("Selecting newest available slot: %d (%d nodes have this snapshot)", newestSlot, len(newestSlotResults))
-		stats.mu.Unlock()
-
-		// Now sort nodes with the newest slot by speed
-		results = newestSlotResults
+	if maxSlot <= 0 {
+		return SortBestNodesWithStats(results, cfg, stats, referenceSlot)
 	}
 
-	// Run the normal sorting with the filtered results
-	return SortBestNodesWithStats(results, cfg, stats, referenceSlot)
+	// Filter to only include nodes with the newest slot
+	var filtered []NodeResult
+	var matching = 0
+
+	for _, candidate := range results {
+		if candidate.FullSlot <= 0 || candidate.FullSlot > maxSlot {
+			continue
+		}
+
+		matching += 1
+
+		if len(filtered) == 0 {
+			filtered = []NodeResult{candidate}
+			continue
+		}
+
+		currentSlot := filtered[0].FullSlot
+		if candidate.FullSlot == currentSlot {
+			// Same slot as current newest - add it
+			filtered = append(filtered, candidate)
+		} else if candidate.FullSlot > currentSlot {
+			// Found a newer slot - replace all
+			filtered = []NodeResult{candidate}
+		}
+		// If candidate.FullSlot < currentSlot, skip it (we want the newest)
+	}
+
+	if len(filtered) == 0 {
+		log.Printf("WARNING: No nodes found with snapshots at or before slot %d", maxSlot)
+		return nil, nil
+	}
+
+	// Update stats with filtered count
+	stats.mu.Lock()
+	log.Printf("Found %d nodes with snapshots at or before slot %d", matching, maxSlot)
+	log.Printf("Selecting newest available slot: %d (%d nodes have this snapshot)", filtered[0].FullSlot, len(filtered))
+	stats.mu.Unlock()
+
+	// Run speed tests on nodes with the newest slot and return sorted by speed (fastest first)
+	return SortBestNodesWithStats(filtered, cfg, stats, referenceSlot)
 }
